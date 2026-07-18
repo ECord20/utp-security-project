@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="description" content="Sistema de Gestión de Usuarios - UTP Seguridad">
+    <title>UTP SecureUser | Gestión de Usuarios</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
+        .gradient-bg { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #06b6d4 100%); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .loading-spinner { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .password-strength { height: 4px; border-radius: 2px; transition: all 0.3s; }
+        .toast { position: fixed; bottom: 20px; right: 20px; z-index: 9999; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .hidden-section { display: none; }
+        .section-active { display: block; animation: fadeIn 0.4s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- AUTH SECTION -->
+    <div id="auth-section" class="min-h-screen flex items-center justify-center gradient-bg p-4">
+        <div class="w-full max-w-md">
+            <!-- Login Card -->
+            <div id="login-card" class="glass rounded-2xl shadow-2xl p-8 animate-fade-in">
+                <div class="text-center mb-8">
+                    <div class="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-shield-alt text-2xl text-white"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-900">UTP SecureUser</h1>
+                    <p class="text-gray-500 text-sm mt-1">Sistema de Gestión Segura</p>
+                </div>
+
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Usuario o Email</label>
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-3 top-3 text-gray-400"></i>
+                            <input type="text" id="login-username" required 
+                                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                                placeholder="usuario@ejemplo.com">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-3 top-3 text-gray-400"></i>
+                            <input type="password" id="login-password" required 
+                                class="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                                placeholder="••••••••">
+                            <button type="button" onclick="togglePassword('login-password')" class="absolute right-3 top-3 text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-all flex items-center justify-center gap-2">
+                        <span id="login-btn-text">Iniciar Sesión</span>
+                        <div id="login-spinner" class="loading-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <div class="mt-6 text-center">
+                    <p class="text-sm text-gray-600">¿No tienes cuenta? 
+                        <button onclick="showRegister()" class="text-blue-600 hover:text-blue-700 font-medium">Regístrate</button>
+                    </p>
+                </div>
+
+                <div class="mt-6 pt-6 border-t border-gray-200">
+                    <div class="flex items-center justify-center gap-4 text-xs text-gray-500">
+                        <span class="flex items-center gap-1"><i class="fas fa-lock text-green-500"></i> SSL</span>
+                        <span class="flex items-center gap-1"><i class="fas fa-shield-alt text-blue-500"></i> JWT</span>
+                        <span class="flex items-center gap-1"><i class="fas fa-database text-purple-500"></i> PostgreSQL</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Register Card -->
+            <div id="register-card" class="glass rounded-2xl shadow-2xl p-8 hidden animate-fade-in">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900">Crear Cuenta</h2>
+                    <p class="text-gray-500 text-sm mt-1">Complete todos los campos</p>
+                </div>
+
+                <form id="register-form" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Nombre</label>
+                            <input type="text" id="reg-firstname" required minlength="2"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Apellido</label>
+                            <input type="text" id="reg-lastname" required minlength="2"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Usuario</label>
+                        <input type="text" id="reg-username" required minlength="4" pattern="[a-zA-Z0-9_]+"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                            placeholder="solo_letras_numeros">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="reg-email" required
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                            placeholder="correo@ejemplo.com">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Fecha de Nacimiento</label>
+                        <input type="date" id="reg-birthdate" required max=""
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        <p class="text-xs text-gray-500 mt-1">La edad se calcula automáticamente</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Contraseña</label>
+                        <input type="password" id="reg-password" required minlength="8"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                            placeholder="Mínimo 8 caracteres">
+                        <div class="mt-1">
+                            <div class="password-strength bg-gray-200" id="password-strength-bar"></div>
+                            <p class="text-xs text-gray-500 mt-1" id="password-hint">Mínimo 8 caracteres, 1 mayúscula, 1 número, 1 especial</p>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 rounded-lg transition-all flex items-center justify-center gap-2">
+                        <span id="reg-btn-text">Registrarse</span>
+                        <div id="reg-spinner" class="loading-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <div class="mt-4 text-center">
+                    <button onclick="showLogin()" class="text-sm text-blue-600 hover:text-blue-700">
+                        <i class="fas fa-arrow-left mr-1"></i> Volver al login
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD SECTION -->
+    <div id="dashboard-section" class="hidden-section">
+        <!-- Navbar -->
+        <nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-shield-alt text-white text-sm"></i>
+                        </div>
+                        <span class="font-bold text-gray-900">UTP SecureUser</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span id="user-info" class="text-sm text-gray-600 hidden sm:block"></span>
+                        <button onclick="logout()" class="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1">
+                            <i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">Salir</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-xl p-4 shadow-sm card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-gray-500">Total Usuarios</p>
+                            <p class="text-2xl font-bold text-gray-900" id="stat-total">-</p>
+                        </div>
+                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-users text-blue-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-gray-500">Activos</p>
+                            <p class="text-2xl font-bold text-green-600" id="stat-active">-</p>
+                        </div>
+                        <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-check-circle text-green-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-gray-500">Bloqueados</p>
+                            <p class="text-2xl font-bold text-red-600" id="stat-locked">-</p>
+                        </div>
+                        <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-lock text-red-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-sm card-hover">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-gray-500">Edad Promedio</p>
+                            <p class="text-2xl font-bold text-purple-600" id="stat-avg-age">-</p>
+                        </div>
+                        <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-birthday-cake text-purple-600"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="flex-1 relative">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                        <input type="text" id="search-input" placeholder="Buscar por nombre, usuario o email..."
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                            onkeyup="handleSearch()">
+                    </div>
+                    <div class="flex gap-2">
+                        <select id="filter-role" onchange="loadUsers()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="">Todos los roles</option>
+                            <option value="admin">Admin</option>
+                            <option value="user">Usuario</option>
+                            <option value="moderator">Moderador</option>
+                        </select>
+                        <button onclick="loadUsers()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all text-sm">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Table -->
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700">Usuario</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700 hidden sm:table-cell">Email</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700">Edad</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700">Rol</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700">Estado</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-700">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body" class="divide-y divide-gray-100">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
+                    <span class="text-sm text-gray-500" id="pagination-info"></span>
+                    <div class="flex gap-2">
+                        <button onclick="prevPage()" id="btn-prev" class="px-3 py-1 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button onclick="nextPage()" id="btn-next" class="px-3 py-1 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- User Detail Modal -->
+    <div id="user-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="text-xl font-bold text-gray-900">Detalle de Usuario</h3>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div id="modal-content" class="space-y-4">
+                    <!-- Dynamic content -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ==================== CONFIG ====================
+        const API_URL = window.location.origin.includes('localhost') ? 'http://localhost:5000/api' : '/api';
+        let currentPage = 1;
+        let totalPages = 1;
+        let authToken = localStorage.getItem('token');
+        let currentUser = null;
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set max date for birthdate (13 years ago)
+            const maxDate = new Date();
+            maxDate.setFullYear(maxDate.getFullYear() - 13);
+            document.getElementById('reg-birthdate').max = maxDate.toISOString().split('T')[0];
+
+            if (authToken) {
+                validateToken();
+            } else {
+                showLogin();
+            }
+        });
+
+        // ==================== AUTH ====================
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn-text');
+            const spinner = document.getElementById('login-spinner');
+            btn.textContent = 'Verificando...';
+            spinner.classList.remove('hidden');
+
+            try {
+                const res = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('login-username').value,
+                        password: document.getElementById('login-password').value
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    authToken = data.token;
+                    localStorage.setItem('token', authToken);
+                    currentUser = data.user;
+                    showToast('¡Bienvenido!', 'success');
+                    showDashboard();
+                } else {
+                    showToast(data.error || 'Error de autenticación', 'error');
+                }
+            } catch (err) {
+                showToast('Error de conexión', 'error');
+            } finally {
+                btn.textContent = 'Iniciar Sesión';
+                spinner.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('reg-btn-text');
+            const spinner = document.getElementById('reg-spinner');
+            btn.textContent = 'Creando cuenta...';
+            spinner.classList.remove('hidden');
+
+            const password = document.getElementById('reg-password').value;
+            if (!isPasswordStrong(password)) {
+                showToast('La contraseña no cumple los requisitos', 'error');
+                btn.textContent = 'Registrarse';
+                spinner.classList.add('hidden');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('reg-username').value,
+                        email: document.getElementById('reg-email').value,
+                        password: password,
+                        first_name: document.getElementById('reg-firstname').value,
+                        last_name: document.getElementById('reg-lastname').value,
+                        birth_date: document.getElementById('reg-birthdate').value
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showToast('¡Cuenta creada! Inicia sesión', 'success');
+                    showLogin();
+                } else {
+                    showToast(data.error || 'Error al registrar', 'error');
+                }
+            } catch (err) {
+                showToast('Error de conexión', 'error');
+            } finally {
+                btn.textContent = 'Registrarse';
+                spinner.classList.add('hidden');
+            }
+        });
+
+        function togglePassword(id) {
+            const input = document.getElementById(id);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        function isPasswordStrong(password) {
+            return password.length >= 8 && 
+                   /[A-Z]/.test(password) && 
+                   /[a-z]/.test(password) && 
+                   /\d/.test(password) && 
+                   /[!@#$%^&*(),.?":{}|<>]/.test(password);
+        }
+
+        document.getElementById('reg-password').addEventListener('input', (e) => {
+            const pwd = e.target.value;
+            const bar = document.getElementById('password-strength-bar');
+            let strength = 0;
+            if (pwd.length >= 8) strength++;
+            if (/[A-Z]/.test(pwd)) strength++;
+            if (/[a-z]/.test(pwd)) strength++;
+            if (/\d/.test(pwd)) strength++;
+            if (/[!@#$%^&*(),.?":{}|<>]/.test(pwd)) strength++;
+
+            const colors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-blue-500', 'bg-green-500'];
+            const widths = ['20%', '40%', '60%', '80%', '100%'];
+            bar.className = `password-strength ${colors[strength-1] || 'bg-gray-200'}`;
+            bar.style.width = widths[strength-1] || '0%';
+        });
+
+        async function validateToken() {
+            try {
+                const res = await fetch(`${API_URL}/users?page=1&per_page=1`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                if (res.ok) {
+                    showDashboard();
+                } else {
+                    localStorage.removeItem('token');
+                    authToken = null;
+                    showLogin();
+                }
+            } catch {
+                showLogin();
+            }
+        }
+
+        function logout() {
+            fetch(`${API_URL}/auth/logout`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            }).finally(() => {
+                localStorage.removeItem('token');
+                authToken = null;
+                currentUser = null;
+                showLogin();
+                showToast('Sesión cerrada', 'info');
+            });
+        }
+
+        // ==================== NAVIGATION ====================
+        function showLogin() {
+            document.getElementById('auth-section').classList.remove('hidden-section');
+            document.getElementById('login-card').classList.remove('hidden');
+            document.getElementById('register-card').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.remove('section-active');
+            document.getElementById('dashboard-section').classList.add('hidden-section');
+        }
+
+        function showRegister() {
+            document.getElementById('login-card').classList.add('hidden');
+            document.getElementById('register-card').classList.remove('hidden');
+        }
+
+        function showDashboard() {
+            document.getElementById('auth-section').classList.add('hidden-section');
+            document.getElementById('dashboard-section').classList.remove('hidden-section');
+            document.getElementById('dashboard-section').classList.add('section-active');
+            document.getElementById('user-info').textContent = currentUser ? currentUser.username : '';
+            loadUsers();
+            loadStats();
+        }
+
+        // ==================== USERS ====================
+        async function loadUsers() {
+            const search = document.getElementById('search-input').value;
+            try {
+                const res = await fetch(`${API_URL}/users?page=${currentPage}&per_page=20&search=${encodeURIComponent(search)}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error);
+
+                renderUsers(data.users);
+                totalPages = data.pages;
+                document.getElementById('pagination-info').textContent = 
+                    `Página ${data.page} de ${data.pages} (${data.total} usuarios)`;
+                document.getElementById('btn-prev').disabled = currentPage <= 1;
+                document.getElementById('btn-next').disabled = currentPage >= totalPages;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('users-table-body');
+            tbody.innerHTML = users.map(u => `
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold">
+                                ${u.first_name ? u.first_name[0] : '?'}
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-900">${u.username}</p>
+                                <p class="text-xs text-gray-500">${u.first_name || ''} ${u.last_name || ''}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-gray-600 hidden sm:table-cell">${u.email}</td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
+                            ${u.age !== null ? u.age + ' años' : 'N/A'}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getRoleColor(u.role_name)}">
+                            ${u.role_name || 'user'}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${u.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                            <i class="fas fa-circle text-[8px] mr-1"></i>
+                            ${u.is_active ? 'Activo' : 'Inactivo'}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <button onclick="viewUser(${u.user_id})" class="text-blue-600 hover:text-blue-800 text-sm">
+                            <i class="fas fa-eye"></i> Ver
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getRoleColor(role) {
+            const colors = {
+                'admin': 'bg-red-100 text-red-700',
+                'moderator': 'bg-yellow-100 text-yellow-700',
+                'user': 'bg-blue-100 text-blue-700'
+            };
+            return colors[role] || 'bg-gray-100 text-gray-700';
+        }
+
+        async function viewUser(userId) {
+            try {
+                const res = await fetch(`${API_URL}/users/${userId}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const user = await res.json();
+                if (!res.ok) throw new Error(user.error);
+
+                const modal = document.getElementById('user-modal');
+                const content = document.getElementById('modal-content');
+
+                content.innerHTML = `
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-2xl font-bold">
+                            ${user.first_name ? user.first_name[0] : '?'}
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-bold text-gray-900">${user.first_name || ''} ${user.last_name || ''}</h4>
+                            <p class="text-sm text-gray-500">@${user.username}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">Email</p>
+                            <p class="font-medium text-gray-900">${user.email}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">Rol</p>
+                            <p class="font-medium text-gray-900 capitalize">${user.role_name}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">Fecha de Nacimiento</p>
+                            <p class="font-medium text-gray-900">${user.birth_date || 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">Edad Calculada</p>
+                            <p class="font-medium text-purple-600">${user.age !== null ? user.age + ' años' : 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">Ciudad</p>
+                            <p class="font-medium text-gray-900">${user.city || 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-gray-500 text-xs">País</p>
+                            <p class="font-medium text-gray-900">${user.country_name || 'N/A'}</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-lg p-3 mt-2">
+                        <p class="text-gray-500 text-xs">Registrado</p>
+                        <p class="font-medium text-gray-900">${new Date(user.created_at).toLocaleDateString('es-ES')}</p>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-lg p-3 mt-2">
+                        <p class="text-gray-500 text-xs">Último Login</p>
+                        <p class="font-medium text-gray-900">${user.last_login ? new Date(user.last_login).toLocaleDateString('es-ES') : 'Nunca'}</p>
+                    </div>
+                `;
+
+                modal.classList.remove('hidden');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('user-modal').classList.add('hidden');
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch(`${API_URL}/admin/security-summary`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('stat-total').textContent = data.stats.total_users;
+                    document.getElementById('stat-active').textContent = data.stats.active_users;
+                    document.getElementById('stat-locked').textContent = data.stats.locked_users;
+                }
+            } catch {}
+        }
+
+        function handleSearch() {
+            currentPage = 1;
+            loadUsers();
+        }
+
+        function prevPage() {
+            if (currentPage > 1) { currentPage--; loadUsers(); }
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages) { currentPage++; loadUsers(); }
+        }
+
+        // ==================== TOASTS ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                info: 'bg-blue-500',
+                warning: 'bg-yellow-500'
+            };
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                info: 'fa-info-circle',
+                warning: 'fa-exclamation-triangle'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `toast ${colors[type]} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 min-w-[200px]`;
+            toast.innerHTML = `<i class="fas ${icons[type]}"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Close modal on outside click
+        document.getElementById('user-modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeModal();
+        });
+    </script>
+</body>
+</html>

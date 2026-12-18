@@ -1,4 +1,4 @@
-# 🔒 UTP SecureUser - Sistema de Gestión de Usuarios Seguro
+# 🔒 SecureUser - Sistema de Gestión de Usuarios Seguro
 
 **Universidad Tecnológica de Panamá**  
 **Facultad de Ingeniería de Sistemas Computacionales**  
